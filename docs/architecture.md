@@ -253,8 +253,9 @@ The environment enforces the value bounds, because that function drops them from
    - 600 plans with a human description are held out for test and 200 for validation.
    - Splits are grouped by room layout, so plans that share a layout never cross a split.
 
-   A draw's requirements come from the gold's rooms, entrance room, positions and adjacency only, limited to what the description states; the model draws its own doors, and the later audit checks that every room it drew can be reached.
-   For a task with a description written by a person, the requirement list is what that text states, read by Python pattern code with no model; that reader comes later with the audit (AU), and until then such a task carries only what the current requirement kinds can check.
+   A draw's requirements come from the gold's rooms, entrance room, positions and adjacency only, limited to what the user says in the conversation and the graph supports; the model draws its own doors, and the later audit checks that every room it drew can be reached.
+   For a task with a description written by a person, the requirement list is what the user says in the conversation, read by Python pattern code with no model; that reader comes later with the audit (AU), and until then such a task carries only what the current requirement kinds can check.
+   Minor details moved to the agent's reasoning and statements left out of the conversation are never requirements.
 2. **Schema.** Keep wall links, an entrance flag, outdoor spaces as rooms, per-floor graphs, and a point per room.
    Amended 2026-11-19: the earlier plan of an optional bbox per room was dropped, so rooms are points only.
 3. **Scope.** Retrieval is a later tool (M6) over a ResPlan pool.
@@ -283,7 +284,7 @@ The environment enforces the value bounds, because that function drops them from
    A go/no-go experiment at 512 and 1024 pixels decides the resolution before the main training.
 9. **An offline audit** (2026-11-30, built later) checks a finished plan with pure Python code, never with a model, and is not part of the agent loop: not a tool, not in a tool response, not in the harness state.
    It scores three parts separately: the requirements the user stated (first), legality against real plans (an entrance, every room reachable, no overlap, area within the outline; only problems the start plan did not have count), and, for an edit or an image task, `plan_score` against the known result.
-   So every task carries a machine-checkable requirement list; for a Tell2Design plan it is derived from the gold graph and limited to what the description states, read by patterns and lexicon readers, never by a model.
+   So every task carries a machine-checkable requirement list; for a Tell2Design plan it is derived from the gold graph and limited to what the user says in the conversation, read by patterns and lexicon readers, never by a model.
    With it, three requirement kinds join `requirements/` for what descriptions say about single rooms: the direction between two named rooms, a room's share of the indoor area, and larger than.
    It is built later (AU), after the first collection, which accepts on the checks that already exist (call refusals, `check_requirements`, `plan_score`); each trajectory keeps its start plan, final plan and requirement list so the audit can re-filter it.
    It is the planned reward for GRPO, where only facts it cannot get wrong are hard gates and the rest is graded, because its legality rules fire on 2-5% of real plans.
