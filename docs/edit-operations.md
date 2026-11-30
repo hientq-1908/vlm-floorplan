@@ -53,7 +53,8 @@ Flat arguments also keep the tool schemas simple and the model's tool calls shor
 The served schemas are not generated from the op models.
 They come from the typed methods of `FloorplanTools` (`agent/toolset.py`) through `transformers.utils.get_json_schema`, the function TRL's GRPO trainer uses too, so serving, SFT records and RL show the model the same text.
 `get_json_schema` drops `minimum`, `maximum`, `pattern` and `maxLength`, so the methods' docstrings state the bounds and the op models enforce them when a call runs.
-A test asserts that the served list equals the generated one and that no argument is anything but a flat scalar.
+A test compares the served list with the reviewed snapshot in `tests/fixtures/served_tool_schemas.json`, and another checks that no argument is anything but a flat scalar.
+A deliberate change to the served list means regenerating that snapshot and bumping `PROMPT_VERSION` in `evaluation/t2g_prompt.py`.
 
 `add_room` hides its `room_id` argument.
 The model should not invent ids, so the next free one is assigned.
