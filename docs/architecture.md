@@ -247,7 +247,7 @@ The environment enforces the value bounds, because that function drops them from
    - Rooms, the outline, adjacency and the front door with its entrance room are recovered, but the source draws no interior door or opening, so every adjacent pair is a `wall` link and the record carries `quality.link_kinds_known = false`.
      So its gold graph is never an SFT drawing target or a `plan_score` reference for links, and the scripted oracle does not seed its draws.
    - The generated descriptions say north where the plan and the human descriptions say south, so the converter swaps north and south in generated text and keeps the verbatim text beside it; human text is never changed.
-   - A "common room", RPLAN's catch-all for second, child, guest and study rooms, is `other` for now, so only the master room counts as a bedroom; this choice is being re-checked.
+   - A "common room", RPLAN's catch-all for second, child, guest and study rooms, becomes its own room type, added after R1; the master room is a bedroom, so bedrooms stand out (decided 2026-11-30).
    - 600 plans with a human description are held out for test and 200 for validation.
    - Splits are grouped by room layout, so plans that share a layout never cross a split.
 
@@ -309,7 +309,7 @@ M1 is done, and the earlier M2 to M6 are folded into the list below.
 | A1 | App: FastAPI and React Flow on the same harness and environment | R3, V3 | Chat and drag edits are logged as trajectories. |
 | M6 | Retrieval as a `search_plans` tool | A1 | Unchanged from the earlier plan. |
 
-T1 runs now. R2 and R3 run in parallel after R1, R4 runs beside them, AU comes later, after the first collection (R5), and V1 runs beside everything.
+T1 runs now. R2 and R3 run in parallel after R1, R4 runs beside them, AU comes later, after the first collection (R5), and V1 runs beside R5 and R6 once R4 is done.
 The Qwen3.5-4B zero-shot baseline code (`evaluation/`, `deploy/vllm/`) stays as an optional reference.
 
 ## Sources

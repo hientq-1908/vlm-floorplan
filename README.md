@@ -45,7 +45,7 @@ Planned next, in this order:
    Text-draw tasks come mainly from Tell2Design, whose plans come with descriptions: the ones written by a person come first, as written, and generated ones fill the rest; its converter is being built now.
 4. Later, an offline audit of finished plans in pure Python: does a plan meet what the user asked, and is it a plan a person could live in.
    It re-filters the collected data and becomes the reward for RL.
-5. In parallel, a go/no-go test of the vision adapter at 512 and 1024 pixels, then perception training.
+5. In parallel, once the text-only training code is in, a go/no-go test of the vision adapter at 512 and 1024 pixels, then perception training.
 6. Serving, the app, and retrieval.
 
 See the milestone list in `docs/architecture.md`.
