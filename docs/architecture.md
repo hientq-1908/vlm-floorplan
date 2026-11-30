@@ -5,25 +5,41 @@ It is written for someone learning the project, so most sections say not only wh
 
 ## What the product does
 
-A user captures a floorplan image.
-A vision-language model (Qwen3.5-4B) reads it and produces a room graph.
+A user captures a floorplan image, or describes a plan in words.
+A room graph comes out.
 Rooms are nodes, and connections between rooms are edges.
 The user then edits the graph, either by chatting ("open the kitchen to the living room") or by dragging nodes and links in a UI.
 The output of the whole system is the graph.
 
-Two rules shape everything else:
+One text-only language model, Qwen3-4B-Thinking-2507, does the work with two LoRA adapters:
+
+- **Perception** reads an image.
+  A frozen vision encoder (the DeepEncoder released with DeepSeek-OCR) turns a 1024x1024 image into 256 tokens, one per cell of a 16x16 grid.
+  A trained projector maps them into the language model.
+  The perception adapter writes the graph as compact JSON.
+- **The agent** draws and edits the graph with tool calls, from a text plan and the user's request.
+  It never sees pixels.
+
+Three rules shape everything else:
 
 - Walls and geometry are never edited.
   The model reads them once, during perception, and after that only the graph exists.
-- A small model has to do two different jobs: perception (image to graph) and editing (graph plus request to tool calls).
-  They are trained and evaluated separately.
+- Perception and editing are trained and evaluated separately.
+- The agent learns from trajectories collected in the same environment and harness that the app runs, so what it practices is what it does.
 
 ```text
-image --[perception model]--> FloorplanGraph --[edit tools + validator]--> FloorplanGraph
-                                    ^                      ^
-                              dataset converters      chat or drag
-                            (training targets)
+image --[encoder + projector + perception LoRA]--> FloorplanGraph
+text request --------------------------------------------+
+                                                         v
+          LangGraph harness <--> OpenEnv drawing environment (plan, tools, validator, reward)
+                 ^                         ^
+        model endpoint (agent LoRA)   chat or drag
 ```
+
+"Drawing" means building or changing the graph only through tool calls against the environment's plan.
+The default is a whole draft in one `new_plan` call, then refinement with the eleven edit tools.
+Rendered pictures of the graph are for people, never for the agent.
+Finished episodes are later checked by an offline audit (decision 9), which re-filters training data and becomes the reward for RL; the agent never sees it.
 
 ## The graph schema
 
@@ -202,12 +218,20 @@ The image, the user's text and tool responses are masked out.
 `tests/test_training_format.py` checks this on CPU with TRL's own vision collator and the Qwen3.5-4B processor, for a perception sample (image to graph) and an editing sample (a tool call, a tool message that returns a picture, and a reply).
 A control test turns the masking off and shows that the same assertions then fail, so the checks are not vacuous.
 
-**Thinking mode is on** (decision 4).
-With the Qwen3.5 template, the generation prompt ends with `<think>\n`.
-Training samples therefore carry their reasoning in `reasoning_content`, and the trained span starts right after `<think>\n`: the reasoning, then `</think>`, then the answer.
-Training and serving must use the same template.
-The roadmap report preferred non-thinking mode, to avoid an empty-think training artifact and TRL issue 8050 (tool calls that land in `reasoning_content` when the model skips the prefilled `<think>`).
-Thinking mode was chosen anyway, so the editing episodes need a short reasoning text, and M2 and M5 should watch for that issue.
+**Thinking mode stays on** (decision 4).
+The section above describes the Qwen3.5-4B code that is still in `training/`; it moves to Qwen3-4B-Thinking-2507.
+That template ends the generation prompt with `<think>\n`, so the trained span starts right after it: the reasoning, `</think>`, then the tool call or the reply.
+It keeps the reasoning of assistant turns after the last user message and drops it from earlier user turns.
+So an episode with several user turns (an ask-back, an answer, the drawing) becomes one SFT sample per user turn, each rendered exactly as the last request of that turn was served.
+Earlier turns in a sample are context only and get no loss.
+vLLM serves the model with `--reasoning-parser deepseek_r1`, and the harness sends `reasoning_content` back on the turns of the current user message.
+Tool-call arguments are canonicalized once, when the call arrives (parsed and dumped as JSON), and that one string is what the environment runs, what the next request carries, and what SFT trains on.
+Perception samples train with an empty reasoning block.
+
+Trajectories are trained per message.
+An assistant turn whose tool call the environment refused carries `"train": false` and gets no loss, while the recovery after it is trained.
+Tool schemas come from one source, typed tool methods read by `transformers.utils.get_json_schema`, the same function TRL uses for RL.
+The environment enforces the value bounds, because that function drops them from the schema.
 
 ## Decisions recorded for M0
 
@@ -215,29 +239,78 @@ Thinking mode was chosen anyway, so the editing episodes need a short reasoning 
    The whole project is non-commercial, so the CC BY-NC data of CubiCasa5K is fine.
    Real images exist only in CubiCasa5K.
    The others are vectors, so their images are renders, which are augmentation and not a substitute for real plans.
+   Amended 2026-11-30: Tell2Design (80,788 RPLAN plans with descriptions; 79,568 convert, 4,003 of them with a description written by a person) is the main source of text-draw tasks.
+   Its descriptions are the user's request and its plans, converted to `PlanRecord`, are the gold graphs; the build is 5,000 of them at this stage, leaving out plans in an incorrect or nonuniform format.
+   It takes plans with a description written by a person first, and their requests are those descriptions as written; plans with a generated description fill the rest up to 5,000.
+   The other datasets stay for edits, images and variety.
+   Its conversion follows five decisions:
+   - Rooms, the outline, adjacency and the front door with its entrance room are recovered, but the source draws no interior door or opening, so every adjacent pair is a `wall` link and the record carries `quality.link_kinds_known = false`.
+     So its gold graph is never an SFT drawing target or a `plan_score` reference for links, and the scripted oracle does not seed its draws.
+   - The generated descriptions say north where the plan and the human descriptions say south, so the converter swaps north and south in generated text and keeps the verbatim text beside it; human text is never changed.
+   - A "common room", RPLAN's catch-all for second, child, guest and study rooms, is `other` for now, so only the master room counts as a bedroom; this choice is being re-checked.
+   - 600 plans with a human description are held out for test and 200 for validation.
+   - Splits are grouped by room layout, so plans that share a layout never cross a split.
+
+   A draw's requirements come from the gold's rooms, entrance room, positions and adjacency only, limited to what the description states; the model draws its own doors, and the later audit checks that every room it drew can be reached.
+   For a task with a description written by a person, the requirement list is what that text states, read by Python pattern code with no model; that reader comes later with the audit (AU), and until then such a task carries only what the current requirement kinds can check.
 2. **Schema.** Keep wall links, an entrance flag, outdoor spaces as rooms, per-floor graphs, and a point per room.
    Amended 2026-11-19: the earlier plan of an optional bbox per room was dropped, so rooms are points only.
 3. **Scope.** Retrieval is a later tool (M6) over a ResPlan pool.
    "Draw a new one" means composing a graph with the same edit tools, from an empty graph.
    Geometric generation is out of scope: it is a different research problem, and it contradicts the rule that geometry is not edited.
 4. **Thinking mode** is on.
+   Confirmed 2026-11-30 for the text-only student, Qwen3-4B-Thinking-2507; multi-turn episodes train as one sample per user turn (see "Training format").
 5. **ClearML is compute only.**
    Every job's outputs are downloaded locally after it finishes and then deleted from ClearML.
    Nothing from this project stays in the shared room-sketcher workspace, and it stays apart from company product work.
+6. **An OpenEnv environment** (2026-11-30) holds the plan, runs the tools through the same `call_tool` path the app uses, plays a simulated user, and computes the reward: requirements met for a drawing, `plan_score` for an edit, minus 0.05 per refused call.
+   It serves many sessions at once over WebSocket, so data collection, evaluation and TRL's GRPO all use the same environment.
+   It runs locally or inside a notebook, never as a public Space, because the data is non-commercial.
+7. **A LangGraph harness** (2026-11-30) drives any OpenAI-compatible model through the environment, through the `openai` SDK.
+   LangChain's `ChatOpenAI` is not used, because it drops the `reasoning_content` field that vLLM and DeepSeek return.
+   The harness stores each episode as the raw messages and converts it losslessly to SFT messages.
+   Its state also holds the plan as a typed `PlanState` (rooms, links, area shares, reachability) with one entry per change, derived from each observation; the environment stays the only writer.
+   Every user turn and every tool response carries the whole plan, and `new_plan` takes the plan as compact JSON, the format the repository already parses (decided 2026-11-30).
+   The same graph serves collection, evaluation and the app.
+8. **A text-only language model with a vision adapter** (2026-11-30) replaces the vision-language model.
+   The student is Qwen3-4B-Thinking-2507 (Apache-2.0).
+   The encoder is DeepSeek-OCR's DeepEncoder (MIT), kept frozen: SAM ViT-B, a 16x convolution compressor and CLIP-L, already trained to read text at 1024x1024.
+   It is followed by an MLP projector.
+   The projected image embeddings go only into the perception call, and the agent gets the perceived plan as text (decided 2026-11-30, to revisit after the perception LoRA).
+   A Q-Former is tested, not assumed, because free queries lose the room positions that evaluation scores.
+   A go/no-go experiment at 512 and 1024 pixels decides the resolution before the main training.
+9. **An offline audit** (2026-11-30, built later) checks a finished plan with pure Python code, never with a model, and is not part of the agent loop: not a tool, not in a tool response, not in the harness state.
+   It scores three parts separately: the requirements the user stated (first), legality against real plans (an entrance, every room reachable, no overlap, area within the outline; only problems the start plan did not have count), and, for an edit or an image task, `plan_score` against the known result.
+   So every task carries a machine-checkable requirement list; for a Tell2Design plan it is derived from the gold graph and limited to what the description states, read by patterns and lexicon readers, never by a model.
+   With it, three requirement kinds join `requirements/` for what descriptions say about single rooms: the direction between two named rooms, a room's share of the indoor area, and larger than.
+   It is built later (AU), after the first collection, which accepts on the checks that already exist (call refusals, `check_requirements`, `plan_score`); each trajectory keeps its start plan, final plan and requirement list so the audit can re-filter it.
+   It is the planned reward for GRPO, where only facts it cannot get wrong are hard gates and the rest is graded, because its legality rules fire on 2-5% of real plans.
+   It is a pure function of a plan and a requirement list, so it could later also check a plan before the environment draws it.
 
 ## Milestones
 
-| # | Milestone | Notes |
-|---|---|---|
-| M0 | Decisions | The list above. |
-| M1 | Schema, converters, overlay viewer, CPU format tests | This repository. The CubiCasa5K, ResPlan, MSD and Swiss Dwellings converters are built (ResPlan: `docs/resplan.md`, MSD and Swiss Dwellings: `docs/msd-swiss.md`). |
-| M2 | Zero-shot baseline, served through vLLM | One cheap ClearML job. Measures the base model at two image resolutions and checks that it uses the 0 to 1000 grid. |
-| M3 | Perception SFT | LoRA on the language model with the vision tower frozen, evaluated through vLLM with the adapter. |
-| M4 | App skeleton | Core library (edit ops, validator, renderer, metrics), FastAPI agent loop and a React Flow UI. It depends only on the schema, so it can run in parallel with M2 and M3. The edit ops and validator are built (`docs/edit-operations.md`). |
-| M5 | Editing agent | Programmatic edit episodes, then SFT, then multi-turn GRPO. Edit tools take flat scalar arguments such as room ids and enums. |
-| M6 | Retrieval as a `search_plans` tool | Hard filters on room counts and typed adjacencies, then Weisfeiler-Lehman ranking over a ResPlan pool. |
+Replanned 2026-11-30.
+M1 is done, and the earlier M2 to M6 are folded into the list below.
 
-Follow-ups to M1 that are not built yet: the zero-shot baseline run (its code is built, see `docs/evaluation.md`), any GPU or ClearML job, the backend and frontend, retrieval, and training scripts.
+| # | Milestone | Depends on | Done when |
+|---|---|---|---|
+| T1 | Tell2Design source: fetch, converter to `PlanRecord` with the description beside it, a 5,000-sample build with human-written descriptions first and generated ones as fill, splits and duplicate checks | none | Description-to-graph agreement is measured on a reviewed sample, then the 5,000-sample build runs. |
+| R1 | Typed tool methods as the one schema source; `env` and `agent` dependency groups | none | A test shows the served schemas equal the generated ones. |
+| R2 | OpenEnv drawing environment (`env/`): task sources with requirement lists, simulated user, rewards | R1 | 8 concurrent sessions pass, and the rewards match `FloorplanEditEnv`. |
+| R3 | LangGraph harness (`harness/`): `PlanState` in its state, trajectory schema, SFT conversion, collect and evaluate commands | R1 | A scripted run converts to exactly the `build_episode` record, and a refused call comes out masked. |
+| R4 | Text-only training: Qwen3-4B-Thinking-2507, per-user-turn samples, per-message loss masks | R1 | The CPU format tests pass on the new template. |
+| R5 | Teacher pilot, then the first trajectory collection | R2, R3, T1 | Accept rates are measured and the leak check against the held-out sets passes. |
+| AU | Offline audit in pure Python (`audit/`), later: the three room-level requirement kinds, the pattern reader for requirements in human-written descriptions, legality rules calibrated on real plans, the combined report, re-filtering stored trajectories, the RL reward | R5 | The problem rules fire on at most 5% of real train plans per source, and each new kind holds on the plan it was derived from. |
+| R6 | Agent SFT and evaluation on the held-out sets, including Tell2Design's human-written test descriptions | R4, R5 | It beats the zero-shot student. |
+| V1 | Vision go/no-go: cached encoder features, 512 versus 1024, MLP versus Q-Former, a text-only control | R4 | The numeric gates are reported. |
+| V2 | Projector warm-up and perception LoRA | V1 | Room F1 on CubiCasa5K val holds the V1 result. |
+| V3 | Serving: one vLLM with both adapters, image embeddings passed as prompt embeddings | V2, R3 | Image to graph to edit works end to end, with memory measured. |
+| R7 | Rejection sampling from the student, then multi-turn GRPO with the audit as the reward | R6, AU | Held-out results improve over R6. |
+| A1 | App: FastAPI and React Flow on the same harness and environment | R3, V3 | Chat and drag edits are logged as trajectories. |
+| M6 | Retrieval as a `search_plans` tool | A1 | Unchanged from the earlier plan. |
+
+T1 runs now. R2 and R3 run in parallel after R1, R4 runs beside them, AU comes later, after the first collection (R5), and V1 runs beside everything.
+The Qwen3.5-4B zero-shot baseline code (`evaluation/`, `deploy/vllm/`) stays as an optional reference.
 
 ## Sources
 
