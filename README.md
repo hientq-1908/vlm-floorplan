@@ -28,7 +28,7 @@ This repository currently holds milestone M1:
 - the agent's tool set and a repair environment for tool-use data and RL (`agent/`, see `docs/tools.md`),
 - tests, including a CPU check of the training format.
 
-It also holds the code for milestone M2, the zero-shot baseline: evaluation metrics, a vLLM serving script and a ClearML job (`evaluation/`, `deploy/vllm/`, see `docs/evaluation.md`).
+It also holds the code for the zero-shot baseline (the earlier milestone M2, now an optional reference): evaluation metrics, a vLLM serving script and a ClearML job (`evaluation/`, `deploy/vllm/`, see `docs/evaluation.md`).
 The GPU run itself has not happened yet.
 
 The SFT stage 1 training code (text to graph, LoRA on Qwen3.5-4B) is in `training/` with its settings in `configs/sft_stage1.toml`, see `docs/sft-training.md`.

@@ -58,7 +58,7 @@ Each choice has a reason.
 **Coordinates are integers from 0 to 1000 on the image the model saw.**
 They do not depend on the image's pixel size, so one model can read images of any resolution.
 The grid matches the convention Qwen3-VL documents for grounding ("relative coordinates ranging from 0 to 1000").
-The Qwen3.5-4B model card does not say this, so milestone M2 checks that the base model uses the same grid.
+The Qwen3.5-4B model card does not say this, so the zero-shot baseline (the earlier milestone M2) checks that the base model uses the same grid.
 Integers keep the output short: every digit is a token.
 
 **`xy` is a point inside the room, not its centroid.**
