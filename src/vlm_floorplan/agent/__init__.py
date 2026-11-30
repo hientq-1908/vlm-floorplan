@@ -1,5 +1,7 @@
 """The editing agent's tools and its training environment (no torch, no web dependencies).
 
+`agent_tool_schemas()`, the served tool schemas, needs `transformers` (groups `env` or `ml`).
+
 See docs/tools.md for the tool list, the call format and how the environment is used.
 """
 
@@ -14,15 +16,18 @@ from vlm_floorplan.agent.tasks import (
     ToolCall,
     candidate_tasks,
 )
-from vlm_floorplan.agent.tools import NEW_PLAN, ToolResult, agent_tool_schemas, call_tool
+from vlm_floorplan.agent.tools import NEW_PLAN, ToolResult, call_tool
+from vlm_floorplan.agent.toolset import TOOL_NAMES, FloorplanTools, agent_tool_schemas
 
 __all__ = [
     "NEW_PLAN",
     "TASK_KINDS",
+    "TOOL_NAMES",
     "CloseDoorTask",
     "DeleteRoomTask",
     "DrawPlanTask",
     "FloorplanEditEnv",
+    "FloorplanTools",
     "Task",
     "ToolCall",
     "ToolResult",

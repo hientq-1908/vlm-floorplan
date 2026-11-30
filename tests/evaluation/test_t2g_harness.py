@@ -6,7 +6,8 @@ import pytest
 from t2g_fixtures import make_record, write_split
 
 from vlm_floorplan.agent.env import user_message
-from vlm_floorplan.agent.tools import NEW_PLAN, agent_tool_schemas, call_tool
+from vlm_floorplan.agent.tools import NEW_PLAN, call_tool
+from vlm_floorplan.agent.toolset import agent_tool_schemas
 from vlm_floorplan.compact import to_compact
 from vlm_floorplan.evaluation.client import ApiError, ChatResponse, parse_chat_response
 from vlm_floorplan.evaluation.t2g_harness import T2gConfig, build_request, collect_outputs
@@ -17,6 +18,8 @@ from vlm_floorplan.requirements import all_met, apply_labels
 from vlm_floorplan.text2graph.build import BuildConfig, build_sets
 from vlm_floorplan.text2graph.pools import SourceFiles
 from vlm_floorplan.text2graph.rows import read_references, read_rows
+
+pytestmark = pytest.mark.usefixtures("needs_transformers")
 
 
 @pytest.fixture(scope="module")

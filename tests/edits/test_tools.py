@@ -1,11 +1,8 @@
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from vlm_floorplan.edits import (
-    OP_CLASSES,
     AddLink,
     EditApplied,
     EditErrorCode,
@@ -13,74 +10,9 @@ from vlm_floorplan.edits import (
     MoveRoom,
     apply_tool_call,
     parse_tool_call,
-    tool_schemas,
 )
 
 from .helpers import sample_graph
-
-SCALAR_TYPES = {"string", "integer", "boolean"}
-
-
-def test_there_is_one_tool_per_op_named_after_it() -> None:
-    names = [schema["function"]["name"] for schema in tool_schemas()]
-    assert names == list(OP_CLASSES)
-    assert sorted(names) == sorted(
-        [
-            "add_room", "move_room", "set_room_size", "delete_room", "set_room_type",
-            "set_room_label",
-            "add_link", "remove_link", "set_link_kind", "add_exterior_door", "remove_exterior_door",
-        ]
-    )  # fmt: skip
-
-
-def test_schemas_are_json_and_in_function_calling_format() -> None:
-    for schema in tool_schemas():
-        assert json.loads(json.dumps(schema)) == schema
-        assert schema["type"] == "function"
-        function = schema["function"]
-        assert function["description"]
-        assert function["parameters"]["type"] == "object"
-
-
-def test_every_argument_is_a_flat_scalar_with_a_description() -> None:
-    for schema in tool_schemas():
-        name = schema["function"]["name"]
-        for key, prop in schema["function"]["parameters"]["properties"].items():
-            where = f"{name}.{key}"
-            assert prop["type"] in SCALAR_TYPES, where
-            assert prop["description"], where
-            assert not {"$ref", "anyOf", "allOf", "oneOf", "items", "properties", "default"} & set(
-                prop
-            ), where
-
-
-def test_the_discriminator_and_hidden_fields_are_not_offered_to_the_model() -> None:
-    properties = {
-        s["function"]["name"]: s["function"]["parameters"]["properties"] for s in tool_schemas()
-    }
-    assert all("op" not in props for props in properties.values())
-    assert "room_id" not in properties["add_room"]
-    assert "room_id" in properties["move_room"]
-
-
-def test_required_lists_only_arguments_without_defaults() -> None:
-    required = {
-        s["function"]["name"]: set(s["function"]["parameters"]["required"]) for s in tool_schemas()
-    }
-    assert required["add_room"] == {"type", "x", "y", "size"}
-    assert required["set_room_size"] == {"room_id", "size"}
-    assert required["add_link"] == {"room_a", "room_b", "kind"}
-    assert required["add_exterior_door"] == {"room_id"}
-    assert required["set_room_label"] == {"room_id", "label"}
-
-
-def test_enums_list_the_schema_values() -> None:
-    add_link = next(s for s in tool_schemas() if s["function"]["name"] == "add_link")
-    assert add_link["function"]["parameters"]["properties"]["kind"]["enum"] == [
-        "door",
-        "opening",
-        "wall",
-    ]
 
 
 def test_parse_tool_call_builds_the_op() -> None:

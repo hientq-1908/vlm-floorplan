@@ -1,7 +1,12 @@
-"""The tool set the editing agent is served with: eleven edit tools plus `new_plan`.
+"""Running a tool call: eleven edit tools plus `new_plan`.
 
-`agent_tool_schemas()` is the one list handed to the chat template (and to vLLM as `tools`).
-`call_tool(graph, name, arguments)` is the one function that runs a call.
+`call_tool(graph, name, arguments)` is the one function that runs a call. The tools themselves,
+and the one list of schemas handed to the chat template (and to vLLM as `tools`), are the typed
+methods of `FloorplanTools` in `toolset.py`. Their value bounds are not in the served schemas
+(`get_json_schema` drops them), so this module enforces them: a coordinate outside 0-1000, a size
+outside 1-500, a room id that is not `r<number>` and a label over 40 characters are refused as
+`invalid_arguments`.
+
 Edit tools go through `apply_tool_call`, the same path the app uses, so what the model
 practices is what the app does.
 
@@ -34,51 +39,12 @@ from vlm_floorplan.edits import (
     EditRejected,
     apply_tool_call,
     format_edit_outcome,
-    tool_schemas,
     validate_graph,
 )
 from vlm_floorplan.edits.summary import summarize_graph
 from vlm_floorplan.schema import FloorplanGraph
 
 NEW_PLAN = "new_plan"
-
-_NEW_PLAN_EXAMPLE = (
-    '{"rooms":[{"id":"r0","type":"entry","xy":[474,735],"size":52,"entrance":true},'
-    '{"id":"r1","type":"living","label":"OH","xy":[583,295],"size":160}],'
-    '"links":[["r0","r1","door"]]}'
-)
-
-NEW_PLAN_SCHEMA: dict[str, Any] = {
-    "type": "function",
-    "function": {
-        "name": NEW_PLAN,
-        "description": (
-            "Draw a whole new plan from scratch. It replaces the current plan, so use it only"
-            " when there is nothing to keep; to change the current plan use the other tools."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "plan": {
-                    "type": "string",
-                    "description": (
-                        "The plan as compact JSON on one line: rooms (id r0, r1, ..., type, xy on"
-                        " the 0-1000 grid, size = the radius of a circle with the room's area on"
-                        " the same grid, optional label, optional entrance: true for a room an"
-                        " outside door opens into) and links [a, b, kind] with kind door, opening"
-                        " or wall. For example: " + _NEW_PLAN_EXAMPLE
-                    ),
-                }
-            },
-            "required": ["plan"],
-        },
-    },
-}
-
-
-def agent_tool_schemas() -> list[dict[str, Any]]:
-    """The twelve tools in the OpenAI function-calling format: eleven edits, then `new_plan`."""
-    return [*tool_schemas(), NEW_PLAN_SCHEMA]
 
 
 @dataclass(frozen=True)

@@ -45,6 +45,16 @@ def qwen_tokenizer():  # noqa: ANN201 - transformers is optional (the ml group)
         pytest.skip(f"cannot load the Qwen3.5-4B tokenizer: {err}")
 
 
+@pytest.fixture
+def needs_transformers() -> None:
+    """Skip a test that builds the served tool schemas: `get_json_schema` is in transformers.
+
+    Use it as `pytestmark = pytest.mark.usefixtures("needs_transformers")`. The `env` group is
+    enough, no torch needed.
+    """
+    pytest.importorskip("transformers")
+
+
 @pytest.fixture(autouse=True)
 def no_real_clearml(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch

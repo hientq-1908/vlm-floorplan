@@ -16,6 +16,8 @@ from vlm_floorplan.agent.sample_plan import sample_record
 from vlm_floorplan.agent.tasks import candidate_tasks
 from vlm_floorplan.record import PlanRecord
 
+pytestmark = pytest.mark.usefixtures("needs_transformers")
+
 RECORD = sample_record()
 
 

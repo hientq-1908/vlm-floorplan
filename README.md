@@ -39,7 +39,7 @@ The project uses [uv](https://docs.astral.sh/uv/) for everything.
 
 ```bash
 uv sync          # core and dev dependencies, no torch
-uv run pytest    # the training-format tests skip themselves without the ml group
+uv run pytest    # tests that need transformers or torch skip themselves without the env or ml group
 ```
 
 Tests that hit a real server are skipped by default.
@@ -47,6 +47,7 @@ Run them with `uv run pytest -m network` (the Zenodo one takes a few minutes).
 
 The heavy ML stack (torch, transformers, TRL, PEFT, ClearML) lives in a separate group.
 Only the training tests need it.
+Two smaller groups serve the agent work: `env` (OpenEnv and transformers, no torch; it builds the served tool schemas) and `agent` (LangGraph and the OpenAI client).
 
 ```bash
 uv run --group ml pytest -m hf    # downloads the Qwen3.5-4B processor files (a few MB) once

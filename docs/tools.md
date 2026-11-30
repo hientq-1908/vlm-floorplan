@@ -7,7 +7,8 @@ The edit tools themselves are described in `docs/edit-operations.md`.
 ## The tool set
 
 There are twelve tools: the eleven edit tools, plus `new_plan` for drawing a whole plan from scratch.
-`agent_tool_schemas()` returns them in the OpenAI function-calling format, which is what vLLM takes as `tools` and what the Qwen3.5 chat template renders into the system block.
+The twelve are the typed methods of `FloorplanTools` (`agent/toolset.py`), and `agent_tool_schemas()` generates their schemas with `transformers.utils.get_json_schema` (the `env` or `ml` group), the one schema source.
+It returns them in the OpenAI function-calling format, which is what vLLM takes as `tools` and what the Qwen3.5 chat template renders into the system block.
 
 | Tool | Arguments | What it does |
 |------|-----------|--------------|

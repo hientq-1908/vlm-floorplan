@@ -1,16 +1,9 @@
-"""Edit ops as model tools: JSON schemas out, tool calls in.
+"""Edit ops as model tools: tool calls in.
 
-`tool_schemas()` lists one tool per op in the OpenAI function-calling format that
-Qwen3.5's chat template and vLLM's `qwen3_coder` tool parser both take.
-`parse_tool_call` / `apply_tool_call` go the other way: a tool name plus an arguments
-dict becomes an op, and bad arguments become a typed, readable error instead of an exception.
-
-The schemas are generated from the op models, so the ops stay the single source of truth.
-They are flattened on purpose: every property is a plain string, integer or boolean
-(enums stay as `enum` lists), with no `$ref`, `anyOf`, objects or arrays.
-Qwen3.5 renders arguments as XML text, where nested structures are fragile and
-`"75"` and `75` cannot be told apart.
-Optional arguments are simply left out of `required`.
+`parse_tool_call` / `apply_tool_call` turn a tool name plus an arguments dict into an op,
+and bad arguments become a typed, readable error instead of an exception.
+The op models enforce the value bounds that the served schemas cannot carry.
+The served schemas themselves come from the typed tool methods in `agent/toolset.py`.
 """
 
 from __future__ import annotations
@@ -24,49 +17,6 @@ from vlm_floorplan.edits.apply import apply_op
 from vlm_floorplan.edits.ops import EDIT_OP_ADAPTER, OP_CLASSES, EditOp
 from vlm_floorplan.edits.outcome import EditError, EditErrorCode, EditOutcome, EditRejected
 from vlm_floorplan.schema import FloorplanGraph
-
-# Fields that exist on the op for replays and tests but that the model should not set.
-_HIDDEN_FIELDS = {"op"}
-_HIDDEN_PER_TOOL = {"add_room": {"room_id"}}
-
-
-def _flatten_property(prop: dict[str, Any], defs: dict[str, Any]) -> dict[str, Any]:
-    """Turn one pydantic property schema into a flat scalar schema."""
-    if "$ref" in prop:
-        prop = {
-            **defs[prop["$ref"].rsplit("/", 1)[-1]],
-            **{k: v for k, v in prop.items() if k != "$ref"},
-        }
-    if "anyOf" in prop:  # Optional[X] is anyOf [X, null]; the tool just omits the argument
-        branches = [b for b in prop["anyOf"] if b.get("type") != "null"]
-        rest = {k: v for k, v in prop.items() if k != "anyOf"}
-        return _flatten_property({**branches[0], **rest}, defs)
-    return {k: v for k, v in prop.items() if k not in {"title", "default"}}
-
-
-def _tool_schema(name: str, cls: type) -> dict[str, Any]:
-    schema = cls.model_json_schema()  # type: ignore[attr-defined]
-    defs = schema.get("$defs", {})
-    hidden = _HIDDEN_FIELDS | _HIDDEN_PER_TOOL.get(name, set())
-    properties = {
-        key: _flatten_property(prop, defs)
-        for key, prop in schema["properties"].items()
-        if key not in hidden
-    }
-    required = [key for key in schema.get("required", []) if key not in hidden]
-    return {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": " ".join(schema["description"].split()),
-            "parameters": {"type": "object", "properties": properties, "required": required},
-        },
-    }
-
-
-def tool_schemas() -> list[dict[str, Any]]:
-    """The tool list to hand to the chat template, one entry per edit op."""
-    return [_tool_schema(name, cls) for name, cls in OP_CLASSES.items()]
 
 
 def format_validation_error(err: ValidationError, tool: str | None = None) -> str:

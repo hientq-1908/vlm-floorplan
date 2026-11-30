@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from test_t2g_harness import GoldClient, sets  # noqa: F401  (the module-scoped set fixture)
 
 from vlm_floorplan.evaluation.baseline_job import (
@@ -12,6 +13,8 @@ from vlm_floorplan.evaluation.collect import _check_result
 from vlm_floorplan.evaluation.run_dir import write_manifest
 from vlm_floorplan.evaluation.t2g_cli import headline
 from vlm_floorplan.text2graph.rows import read_references, read_rows
+
+pytestmark = pytest.mark.usefixtures("needs_transformers")
 
 
 def test_the_text_task_round_trips_through_the_job_parameters():
