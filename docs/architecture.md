@@ -240,14 +240,16 @@ The environment enforces the value bounds, because that function drops them from
    Real images exist only in CubiCasa5K.
    The others are vectors, so their images are renders, which are augmentation and not a substitute for real plans.
    Amended 2026-11-30: Tell2Design (80,788 RPLAN plans with descriptions; 79,568 convert, 4,003 of them with a description written by a person) is the main source of text-draw tasks.
-   Its descriptions are the user's request and its plans, converted to `PlanRecord`, are the gold graphs; the build is 5,000 of them at this stage, leaving out plans in an incorrect or nonuniform format.
-   It takes plans with a description written by a person first, and their requests are those descriptions as written; plans with a generated description fill the rest up to 5,000.
+   Its descriptions are the source of the user's turns and its plans, converted to `PlanRecord`, are the gold graphs; the build is 5,000 of them at this stage, leaving out plans in an incorrect or nonuniform format.
+   It takes plans with a description written by a person first; plans with a generated description fill the rest up to 5,000.
+   Each description is split into a short conversation between the user and the agent, from general to details, and statements in it that are wrong are left out.
+   Minor details become the agent's own choices in its reasoning, never presented as said by the user, and the verbatim text is kept.
    The other datasets stay for edits, images and variety.
    Its conversion follows five decisions:
    - Rooms, the outline, adjacency and the front door with its entrance room are recovered, but the source draws no interior door or opening, so every adjacent pair is a `wall` link and the record carries `quality.link_kinds_known = false`.
      So its gold graph is never an SFT drawing target or a `plan_score` reference for links, and the scripted oracle does not seed its draws.
    - The generated descriptions say north where the plan and the human descriptions say south, so the converter swaps north and south in generated text and keeps the verbatim text beside it; human text is never changed.
-   - A "common room", RPLAN's catch-all for second, child, guest and study rooms, becomes its own room type, added after R1; the master room is a bedroom, so bedrooms stand out (decided 2026-11-30).
+   - A "common room", RPLAN's catch-all for second, child, guest and study rooms, becomes its own room type, `common_room`, added in T2 after R1; until T2 lands the converter maps common rooms provisionally; the master room is a bedroom, so bedrooms stand out (decided 2026-11-30).
    - 600 plans with a human description are held out for test and 200 for validation.
    - Splits are grouped by room layout, so plans that share a layout never cross a split.
 
@@ -294,12 +296,14 @@ M1 is done, and the earlier M2 to M6 are folded into the list below.
 
 | # | Milestone | Depends on | Done when |
 |---|---|---|---|
-| T1 | Tell2Design source: fetch, converter to `PlanRecord` with the description beside it, a 5,000-sample build with human-written descriptions first and generated ones as fill, splits and duplicate checks | none | Description-to-graph agreement is measured on a reviewed sample, then the 5,000-sample build runs. |
+| T1 | Tell2Design source: fetch, converter to `PlanRecord` with the description beside it (common rooms mapped provisionally until T2), a 5,000-sample build with human-written descriptions first and generated ones as fill, splits and duplicate checks | none for the converter; T2 for the final 5,000-sample build | Description-to-graph agreement is measured on a reviewed sample, then the 5,000-sample build runs. |
+| T2 | The `common_room` room type | R1 | The converter maps Tell2Design common rooms to `common_room`. |
+| T3 | Tell2Design conversation split: each description becomes a short general-to-detail conversation, with minor details in the agent's reasoning | T1 | A design and a 30-sample trial are reviewed, then all are generated. |
 | R1 | Typed tool methods as the one schema source; `env` and `agent` dependency groups | none | A test shows the served schemas equal the generated ones. |
 | R2 | OpenEnv drawing environment (`env/`): task sources with requirement lists, simulated user, rewards | R1 | 8 concurrent sessions pass, and the rewards match `FloorplanEditEnv`. |
 | R3 | LangGraph harness (`harness/`): `PlanState` in its state, trajectory schema, SFT conversion, collect and evaluate commands | R1 | A scripted run converts to exactly the `build_episode` record, and a refused call comes out masked. |
 | R4 | Text-only training: Qwen3-4B-Thinking-2507, per-user-turn samples, per-message loss masks | R1 | The CPU format tests pass on the new template. |
-| R5 | Teacher pilot, then the first trajectory collection | R2, R3, T1 | Accept rates are measured and the leak check against the held-out sets passes. |
+| R5 | Teacher pilot, then the first trajectory collection | R2, R3, T1, T3 | Accept rates are measured and the leak check against the held-out sets passes. |
 | AU | Offline audit in pure Python (`audit/`), later: the three room-level requirement kinds, the pattern reader for requirements in human-written descriptions, legality rules calibrated on real plans, the combined report, re-filtering stored trajectories, the RL reward | R5 | The problem rules fire on at most 5% of real train plans per source, and each new kind holds on the plan it was derived from. |
 | R6 | Agent SFT and evaluation on the held-out sets, including Tell2Design's human-written test descriptions | R4, R5 | It beats the zero-shot student. |
 | V1 | Vision go/no-go: cached encoder features, 512 versus 1024, MLP versus Q-Former, a text-only control | R4 | The numeric gates are reported. |
@@ -309,7 +313,8 @@ M1 is done, and the earlier M2 to M6 are folded into the list below.
 | A1 | App: FastAPI and React Flow on the same harness and environment | R3, V3 | Chat and drag edits are logged as trajectories. |
 | M6 | Retrieval as a `search_plans` tool | A1 | Unchanged from the earlier plan. |
 
-T1 runs now. R2 and R3 run in parallel after R1, R4 runs beside them, AU comes later, after the first collection (R5), and V1 runs beside R5 and R6 once R4 is done.
+The T1 converter runs now, T3 follows T1, and the final T1 build waits for T2, which follows R1.
+R2 and R3 run in parallel after R1, R4 runs beside them, AU comes later, after the first collection (R5), and V1 runs beside R5 and R6 once R4 is done.
 The Qwen3.5-4B zero-shot baseline code (`evaluation/`, `deploy/vllm/`) stays as an optional reference.
 
 ## Sources
