@@ -166,9 +166,9 @@ Serve the base model, or the base model with a LoRA adapter, then run the same c
 deploy/vllm/serve.sh                                         # base, served as qwen3.5-4b
 LORA_MODULES="floorplan=/path/to/adapter" deploy/vllm/serve.sh  # adds --enable-lora
 
-uv run python -m vlm_floorplan.evaluation t2g-run --prompts DIR/template_test.jsonl \
+uv run --group env python -m vlm_floorplan.evaluation t2g-run --prompts DIR/template_test.jsonl \
   --run-name base-template --model qwen3.5-4b
-uv run python -m vlm_floorplan.evaluation t2g-run --prompts DIR/template_test.jsonl \
+uv run --group env python -m vlm_floorplan.evaluation t2g-run --prompts DIR/template_test.jsonl \
   --run-name sft1-template --model floorplan
 uv run python -m vlm_floorplan.evaluation t2g-rescore runs/base-template
 ```

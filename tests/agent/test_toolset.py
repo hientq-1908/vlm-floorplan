@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import inspect
 import json
+import sys
+from pathlib import Path
 from typing import Any, get_args
 
 import pytest
@@ -16,6 +18,7 @@ from vlm_floorplan.edits import OP_CLASSES, EditErrorCode
 from vlm_floorplan.schema import GRID_MAX, MAX_ROOM_SIZE, LinkKind, RoomType
 
 SCALAR_TYPES = {"string", "integer", "boolean"}
+SNAPSHOT = Path(__file__).parent.parent / "fixtures" / "served_tool_schemas.json"
 
 
 @pytest.fixture(scope="module")
@@ -30,14 +33,25 @@ def by_name(schemas: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {schema["function"]["name"]: schema["function"] for schema in schemas}
 
 
-def test_the_served_schemas_are_what_get_json_schema_generates(
-    served: list[dict[str, Any]],
-) -> None:
-    from transformers.utils import get_json_schema
+def test_the_served_schemas_match_the_reviewed_snapshot(served: list[dict[str, Any]]) -> None:
+    """The served tool list is a protocol: SFT records, baselines and RL all depend on it.
 
-    tools = FloorplanTools()
-    generated = [get_json_schema(getattr(tools, name)) for name in TOOL_NAMES]
-    assert served == generated
+    A change here changes what the model sees; review it and bump `t2g_prompt.PROMPT_VERSION`.
+    Regenerate the snapshot after a deliberate change by writing
+    `json.dumps(agent_tool_schemas(), indent=1, ensure_ascii=False)` plus a newline to
+    `tests/fixtures/served_tool_schemas.json` (`uv run --group env python -c ...`).
+    """
+    assert served == json.loads(SNAPSHOT.read_text())
+
+
+def test_the_served_schemas_ask_for_the_env_group_without_transformers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vlm_floorplan.agent import agent_tool_schemas
+
+    monkeypatch.setitem(sys.modules, "transformers.utils", None)
+    with pytest.raises(ModuleNotFoundError, match="install the env group"):
+        agent_tool_schemas()
 
 
 def test_the_environment_the_harness_and_the_episodes_serve_the_generated_schemas(

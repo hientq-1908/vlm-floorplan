@@ -192,7 +192,13 @@ def agent_tool_schemas() -> list[dict[str, Any]]:
     Needs `transformers` (the `env` or `ml` group), imported here so that the plan, the tools
     and `call_tool` stay importable without it.
     """
-    from transformers.utils import get_json_schema
+    try:
+        from transformers.utils import get_json_schema
+    except ModuleNotFoundError as error:
+        raise ModuleNotFoundError(
+            "the served tool schemas need transformers: install the env group"
+            " (`uv sync --group env` or `uv run --group env ...`)"
+        ) from error
 
     tools = FloorplanTools()
     return [get_json_schema(getattr(tools, name)) for name in TOOL_NAMES]
