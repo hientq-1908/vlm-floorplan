@@ -1,15 +1,15 @@
 """Build a few example tool-use episodes and write them for review.
 
-    uv run python scripts/build_tool_episodes.py --records data/processed/train.jsonl \\
+    uv run --group env python scripts/build_tool_episodes.py --records data/processed/train.jsonl \\
         --out-dir data/tool_episodes --per-kind 2
-    uv run python scripts/build_tool_episodes.py          # no data: uses the built-in sample plan
+    uv run --group env python scripts/build_tool_episodes.py  # no data: the built-in sample plan
 
 Writes two files into `--out-dir`:
 
 - `episodes.jsonl`: one TRL conversational record per line (`messages` + `tools`).
 - `episodes.txt`: the same episodes as text, rendered through the Qwen3.5 chat template.
-  The text view needs `transformers` (`uv run --group ml ...`); without it only the JSONL
-  is written.
+  The text view needs the tokenizer (`uv run --group ml ...`); without it only the JSONL
+  is written. Both need the served tool schemas, so at least the `env` group.
 
 This is the prototype's data path, not the session generator: each episode is one repair
 task on one real plan, solved by the scripted inverse edit.

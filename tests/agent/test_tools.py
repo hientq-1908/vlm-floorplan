@@ -4,13 +4,11 @@ import json
 
 import pytest
 
-from vlm_floorplan.agent import NEW_PLAN, agent_tool_schemas, call_tool
+from vlm_floorplan.agent import NEW_PLAN, call_tool
 from vlm_floorplan.agent.sample_plan import sample_record
 from vlm_floorplan.compact import to_compact
-from vlm_floorplan.edits import OP_CLASSES, summarize_graph
+from vlm_floorplan.edits import summarize_graph
 from vlm_floorplan.schema import Floor, FloorplanGraph
-
-SCALAR_TYPES = {"string", "integer", "boolean"}
 
 
 def empty_plan() -> FloorplanGraph:
@@ -20,37 +18,6 @@ def empty_plan() -> FloorplanGraph:
         image=graph.image,
         exterior_wall=graph.exterior_wall,
     )
-
-
-def test_the_tool_list_has_the_edit_tools_then_new_plan() -> None:
-    names = [schema["function"]["name"] for schema in agent_tool_schemas()]
-    assert names == [*OP_CLASSES, NEW_PLAN]
-    assert len(names) == 12
-    assert "set_room_size" in names
-
-
-def test_every_tool_argument_is_a_flat_scalar() -> None:
-    for schema in agent_tool_schemas():
-        assert json.loads(json.dumps(schema)) == schema
-        function = schema["function"]
-        assert function["description"]
-        for name, prop in function["parameters"]["properties"].items():
-            assert prop["type"] in SCALAR_TYPES, f"{function['name']}.{name}"
-
-
-def test_new_plan_takes_the_whole_plan_as_one_required_string() -> None:
-    schema = next(s for s in agent_tool_schemas() if s["function"]["name"] == NEW_PLAN)
-    parameters = schema["function"]["parameters"]
-    assert parameters["required"] == ["plan"]
-    assert set(parameters["properties"]) == {"plan"}
-
-
-def test_new_plan_describes_a_flat_plan_with_a_size_per_room() -> None:
-    schema = next(s for s in agent_tool_schemas() if s["function"]["name"] == NEW_PLAN)
-    description = schema["function"]["parameters"]["properties"]["plan"]["description"]
-    assert '{"rooms":[' in description
-    assert "floor" not in description
-    assert '"size":' in description
 
 
 def test_new_plan_replaces_the_plan_and_keeps_the_image_size_and_the_wall() -> None:

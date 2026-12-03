@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-pytest.importorskip("transformers")
+pytest.importorskip("torch")
 
 from vlm_floorplan.training.data import Rendered  # noqa: E402
 from vlm_floorplan.training.smoke import SmokeMeter, select_smoke_slice  # noqa: E402

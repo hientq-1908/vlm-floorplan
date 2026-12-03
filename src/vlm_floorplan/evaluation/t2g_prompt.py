@@ -1,7 +1,7 @@
 """What the text-to-graph model is sent: the training system prompt, the tools, the user turn.
 
 The system prompt and the twelve tools are exactly what training uses (`agent.episode`,
-`agent.tools`), so the base model and a fine-tuned one see the same request. The only variant is
+`agent.toolset`), so the base model and a fine-tuned one see the same request. The only variant is
 a worked example appended to the system prompt, which shows how far prompting alone gets.
 """
 
@@ -15,7 +15,7 @@ from vlm_floorplan.compact import to_compact
 from vlm_floorplan.schema import Floor, FloorplanGraph, ImageSize, Link, Room
 from vlm_floorplan.text2graph.rows import PromptRow
 
-PROMPT_VERSION = "t2g-v2"
+PROMPT_VERSION = "t2g-v3"
 VARIANTS = ("as-is", "one-example")
 EXAMPLE_REQUEST = (
     "A one-bedroom flat with a bathroom and a kitchen open to the living room."

@@ -1,0 +1,376 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "new_plan",
+   "description": "Draw a whole new plan, replacing the current one. Use it for a first draft or when nothing is worth keeping; change an existing plan with the other tools.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "plan": {
+      "type": "string",
+      "description": "The plan as compact JSON on one line: {\"rooms\": [{\"id\": \"r0\", \"type\": \"living\", \"xy\": [x, y], \"size\": s, \"label\": \"optional\", \"entrance\": true}], \"links\": [[\"r0\", \"r1\", \"door\"]]}. Ids are r0, r1, ...; x and y are integers from 0 to 1000 (x to the right, y down); size is the radius of a circle with the room's area on the same grid; entrance marks a room an outside door opens into; a link kind is door, opening or wall."
+     }
+    },
+    "required": [
+     "plan"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "add_room",
+   "description": "Add a new room. It starts with no links; connect it with add_link.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "living",
+       "kitchen",
+       "dining",
+       "bedroom",
+       "bathroom",
+       "entry",
+       "storage",
+       "utility",
+       "terrace",
+       "garage",
+       "stairs",
+       "other",
+       "unknown"
+      ],
+      "description": "The room type."
+     },
+     "x": {
+      "type": "integer",
+      "description": "A point inside the room: horizontal position, an integer from 0 (left edge) to 1000."
+     },
+     "y": {
+      "type": "integer",
+      "description": "A point inside the room: vertical position, an integer from 0 (top edge) to 1000."
+     },
+     "size": {
+      "type": "integer",
+      "description": "The radius of a circle with the room's area, an integer from 1 to 500 on the same grid."
+     },
+     "label": {
+      "type": "string",
+      "nullable": true,
+      "description": "The room's printed name, for example 'Master bedroom', at most 40 characters."
+     }
+    },
+    "required": [
+     "type",
+     "x",
+     "y",
+     "size"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "move_room",
+   "description": "Move a room. Its links, type and size stay as they are.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_id": {
+      "type": "string",
+      "description": "The room to move, for example r3."
+     },
+     "x": {
+      "type": "integer",
+      "description": "New horizontal position, an integer from 0 to 1000."
+     },
+     "y": {
+      "type": "integer",
+      "description": "New vertical position, an integer from 0 to 1000."
+     }
+    },
+    "required": [
+     "room_id",
+     "x",
+     "y"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "set_room_size",
+   "description": "Resize a room. Its position, links and type stay as they are.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_id": {
+      "type": "string",
+      "description": "The room to resize, for example r3."
+     },
+     "size": {
+      "type": "integer",
+      "description": "The new radius of a circle with the room's area, an integer from 1 to 500."
+     }
+    },
+    "required": [
+     "room_id",
+     "size"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "delete_room",
+   "description": "Delete a room and every link that touches it.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_id": {
+      "type": "string",
+      "description": "The room to delete, for example r3."
+     }
+    },
+    "required": [
+     "room_id"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "set_room_type",
+   "description": "Change a room's type, for example from storage to bathroom.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_id": {
+      "type": "string",
+      "description": "The room to change, for example r3."
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "living",
+       "kitchen",
+       "dining",
+       "bedroom",
+       "bathroom",
+       "entry",
+       "storage",
+       "utility",
+       "terrace",
+       "garage",
+       "stairs",
+       "other",
+       "unknown"
+      ],
+      "description": "The new room type."
+     }
+    },
+    "required": [
+     "room_id",
+     "type"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "set_room_label",
+   "description": "Rename a room. An empty label removes the name.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_id": {
+      "type": "string",
+      "description": "The room to rename, for example r3."
+     },
+     "label": {
+      "type": "string",
+      "description": "The new name, at most 40 characters; an empty string removes it."
+     }
+    },
+    "required": [
+     "room_id",
+     "label"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "add_link",
+   "description": "Link two rooms that are not linked yet. Use kind 'wall' for two rooms next to each other; a door or opening needs that wall first, then set_link_kind.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_a": {
+      "type": "string",
+      "description": "One of the two rooms, for example r3."
+     },
+     "room_b": {
+      "type": "string",
+      "description": "The other room."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "door",
+       "opening",
+       "wall"
+      ],
+      "description": "Use 'wall'; change it afterwards with set_link_kind."
+     }
+    },
+    "required": [
+     "room_a",
+     "room_b",
+     "kind"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "remove_link",
+   "description": "Remove the link between two rooms, so they are no longer adjacent. To close a door in a wall that stays, use set_link_kind with 'wall'.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_a": {
+      "type": "string",
+      "description": "One of the two rooms, for example r3."
+     },
+     "room_b": {
+      "type": "string",
+      "description": "The other room."
+     }
+    },
+    "required": [
+     "room_a",
+     "room_b"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "set_link_kind",
+   "description": "Change how two linked rooms connect.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_a": {
+      "type": "string",
+      "description": "One of the two rooms, for example r3."
+     },
+     "room_b": {
+      "type": "string",
+      "description": "The other room."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "door",
+       "opening",
+       "wall"
+      ],
+      "description": "The new kind."
+     }
+    },
+    "required": [
+     "room_a",
+     "room_b",
+     "kind"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "add_exterior_door",
+   "description": "Mark that an outside door opens into a room (any outside door, not only the front door).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_id": {
+      "type": "string",
+      "description": "The room the outside door opens into, for example r3."
+     }
+    },
+    "required": [
+     "room_id"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "remove_exterior_door",
+   "description": "Remove the outside door from a room.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "room_id": {
+      "type": "string",
+      "description": "The room that has the outside door, for example r3."
+     }
+    },
+    "required": [
+     "room_id"
+    ]
+   },
+   "return": {
+    "type": "string"
+   }
+  }
+ }
+]

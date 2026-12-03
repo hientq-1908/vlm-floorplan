@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from vlm_floorplan.agent import agent_tool_schemas, call_tool
+from vlm_floorplan.agent import call_tool
 from vlm_floorplan.agent.env import user_message
 from vlm_floorplan.agent.episode import SYSTEM_PROMPT
 from vlm_floorplan.edits import summarize_graph
@@ -33,6 +33,14 @@ _ROOM = re.compile(
     r"(?: size (?P<size>\d+))?(?P<entrance> entrance)?$"
 )
 _POINT = re.compile(r"\((\d+), (\d+)\)")
+
+
+def served_tools() -> list[dict[str, Any]]:
+    """The served tool list; needs `transformers`, which builds it with `get_json_schema`."""
+    pytest.importorskip("transformers")
+    from vlm_floorplan.agent import agent_tool_schemas
+
+    return agent_tool_schemas()
 
 
 def parse_plan_state(text: str) -> FloorplanGraph:
@@ -105,10 +113,22 @@ def test_every_tool_response_is_reproduced_by_the_environment(record: dict[str, 
 
 
 def test_the_agent_tools_are_the_agreed_tools_plus_set_room_size() -> None:
-    ours = {schema["function"]["name"]: schema for schema in agent_tool_schemas()}
-    agreed = {schema["function"]["name"]: schema for schema in TOOLS}
-    assert {name: ours[name] for name in agreed} == agreed
+    """The names, argument names, types, enums and required lists are the agreed ones.
+
+    The descriptions are not compared: since the typed tool methods became the one schema source
+    they are the methods' docstrings (and the value bounds moved from `minimum`/`maximum` keys
+    into them), see `test_toolset.py`.
+    """
+    ours = {schema["function"]["name"]: schema["function"] for schema in served_tools()}
+    agreed = {schema["function"]["name"]: schema["function"] for schema in TOOLS}
     assert set(ours) - set(agreed) == {"set_room_size"}
+    for name, function in agreed.items():
+        got, want = ours[name]["parameters"], function["parameters"]
+        assert set(got["required"]) == set(want["required"]), name
+        assert set(got["properties"]) == set(want["properties"]), name
+        for argument, prop in want["properties"].items():
+            assert got["properties"][argument]["type"] == prop["type"], (name, argument)
+            assert got["properties"][argument].get("enum") == prop.get("enum"), (name, argument)
 
 
 def test_the_system_prompt_is_the_agreed_one() -> None:
@@ -119,7 +139,7 @@ def test_no_message_names_a_floor() -> None:
     for record in RECORDS:
         for message in record["messages"]:
             assert not re.search(r"\bfloors?\b", (message.get("content") or "").lower())
-    for schema in agent_tool_schemas():
+    for schema in served_tools():
         assert "floor" not in schema["function"]["parameters"]["properties"]
-    new_plan = next(s for s in agent_tool_schemas() if s["function"]["name"] == "new_plan")
+    new_plan = next(s for s in served_tools() if s["function"]["name"] == "new_plan")
     assert "floor" not in json.dumps(new_plan)

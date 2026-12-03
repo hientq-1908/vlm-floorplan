@@ -2,8 +2,9 @@
 
 `make_sample` builds a conversation in the training-file format with the same shape as the real
 stage-1 samples: a system prompt, a user request with the current plan state, an assistant turn
-with reasoning and one tool call, the tool response, and a short reply. The tool schemas are a
-cut-down pair; the code under test never looks at tool names.
+with reasoning and one tool call, the tool response, and a short reply. The tool schemas are two
+of the generated served ones (they need `transformers`); the code under test never looks at
+tool names.
 """
 
 from __future__ import annotations
@@ -12,36 +13,18 @@ import json
 from pathlib import Path
 from typing import Any
 
-TOOLS: list[dict[str, Any]] = [
-    {
-        "type": "function",
-        "function": {
-            "name": "new_plan",
-            "description": "Replace the plan with a new one.",
-            "parameters": {
-                "type": "object",
-                "properties": {"plan": {"type": "string", "description": "The plan as JSON."}},
-                "required": ["plan"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "add_room",
-            "description": "Add a room.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "type": {"type": "string", "enum": ["living", "bedroom"]},
-                    "x": {"type": "integer", "minimum": 0, "maximum": 1000},
-                    "y": {"type": "integer", "minimum": 0, "maximum": 1000},
-                },
-                "required": ["type", "x", "y"],
-            },
-        },
-    },
-]
+import pytest
+
+USED_TOOLS = ("new_plan", "add_room")
+
+
+def served_tools() -> list[dict[str, Any]]:
+    """Two of the served tools, generated from the typed tool methods like the real list."""
+    pytest.importorskip("transformers")
+    from vlm_floorplan.agent import agent_tool_schemas
+
+    return [schema for schema in agent_tool_schemas() if schema["function"]["name"] in USED_TOOLS]
+
 
 SYSTEM = "You edit a floorplan room graph with tools."
 STATE = (
@@ -77,7 +60,7 @@ def make_sample(
                     "content": "Do you want square metres or relative sizes?",
                 },
             ],
-            "tools": TOOLS,
+            "tools": served_tools(),
         }
     return {
         "id": sample_id,
@@ -102,7 +85,7 @@ def make_sample(
                 "content": f"Drew {rooms} bedrooms.",
             },
         ],
-        "tools": TOOLS,
+        "tools": served_tools(),
     }
 
 

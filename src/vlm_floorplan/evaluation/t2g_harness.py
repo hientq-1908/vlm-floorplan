@@ -26,7 +26,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from vlm_floorplan.agent.tools import agent_tool_schemas, call_tool
+from vlm_floorplan.agent.tools import call_tool
+from vlm_floorplan.agent.toolset import agent_tool_schemas
 from vlm_floorplan.evaluation.client import ApiError, ChatClient, ChatResponse
 from vlm_floorplan.evaluation.harness import FAILURE_KEYS, NON_IDENTITY_FIELDS
 from vlm_floorplan.evaluation.run_dir import append_jsonl, read_jsonl

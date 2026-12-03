@@ -23,7 +23,7 @@ from typing import Any
 
 from vlm_floorplan.agent.env import FloorplanEditEnv
 from vlm_floorplan.agent.tasks import TASK_KINDS, Task, candidate_tasks
-from vlm_floorplan.agent.tools import agent_tool_schemas
+from vlm_floorplan.agent.toolset import agent_tool_schemas
 from vlm_floorplan.record import PlanRecord
 
 SYSTEM_PROMPT = (

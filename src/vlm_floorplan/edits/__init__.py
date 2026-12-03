@@ -31,7 +31,7 @@ from vlm_floorplan.edits.outcome import (
     EditRejected,
 )
 from vlm_floorplan.edits.summary import format_edit_outcome, summarize_graph
-from vlm_floorplan.edits.tools import apply_tool_call, parse_tool_call, tool_schemas
+from vlm_floorplan.edits.tools import apply_tool_call, parse_tool_call
 from vlm_floorplan.edits.validator import (
     Issue,
     IssueCode,
@@ -73,6 +73,5 @@ __all__ = [
     "parse_tool_call",
     "replay",
     "summarize_graph",
-    "tool_schemas",
     "validate_graph",
 ]
