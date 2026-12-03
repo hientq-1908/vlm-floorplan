@@ -1,10 +1,15 @@
 # vlm-floorplan
 
-A floorplan assistant built on Qwen3.5-4B.
-It turns a captured floorplan image into a room graph: rooms are nodes, and the connections between them are edges.
+A floorplan assistant built on a text-only language model, Qwen3-4B-Thinking-2507, with a vision adapter.
+It turns a captured floorplan image or a text request into a room graph: rooms are nodes, and the connections between them are edges.
 The user then edits that graph by chat or by dragging.
 The output is the graph.
 Walls and geometry are never edited.
+
+The model learns from real tool-use trajectories.
+An OpenEnv drawing environment holds the plan and scores each episode.
+A LangGraph harness drives a model through it to collect training data, to evaluate, and later to run the app.
+Images reach the language model through a frozen vision encoder and a trained projector, not through a vision-language model.
 
 This is a self-learning, non-commercial project (experiments and research).
 The code is written to be read: each module explains the design choice behind it, and `docs/architecture.md` ties them together.
@@ -23,14 +28,28 @@ This repository currently holds milestone M1:
 - the agent's tool set and a repair environment for tool-use data and RL (`agent/`, see `docs/tools.md`),
 - tests, including a CPU check of the training format.
 
-It also holds the code for milestone M2, the zero-shot baseline: evaluation metrics, a vLLM serving script and a ClearML job (`evaluation/`, `deploy/vllm/`, see `docs/evaluation.md`).
+It also holds the code for the zero-shot baseline (the earlier milestone M2, now an optional reference): evaluation metrics, a vLLM serving script and a ClearML job (`evaluation/`, `deploy/vllm/`, see `docs/evaluation.md`).
 The GPU run itself has not happened yet.
 
 The SFT stage 1 training code (text to graph, LoRA on Qwen3.5-4B) is in `training/` with its settings in `configs/sft_stage1.toml`, see `docs/sft-training.md`.
 It has a smoke mode and a ClearML launcher.
 On the real model only the free-tier QLoRA variant has run, on a Kaggle T4 (see "What was not run" in that document).
 
-Planned next: the zero-shot baseline run, perception fine-tuning, the editing agent, the app and retrieval.
+The plan changed on 2026-11-30 (decisions 6 to 9 in `docs/architecture.md`).
+The Qwen3.5-4B code above stays as a reference baseline while `training/` moves to the text-only model.
+Planned next, in this order:
+
+1. The agent tools as typed methods, so that training, serving and RL read one tool schema.
+2. The OpenEnv drawing environment and the LangGraph harness, which keeps a typed plan state, built in parallel.
+3. Trajectory collection from a teacher model, then SFT of the agent.
+   Text-draw tasks come mainly from Tell2Design, whose plans come with descriptions: the ones written by a person come first and generated ones fill the rest up to 5,000; its converter is being built now.
+   Each description is split into a short conversation between the user and the agent, from general to details, leaving out statements in it that are wrong.
+   Minor details become the agent's own choices in its reasoning, never presented as said by the user, and the verbatim text is kept.
+4. Later, an offline audit of finished plans in pure Python: does a plan meet what the user asked, and is it a plan a person could live in.
+   It re-filters the collected data and becomes the reward for RL.
+5. In parallel, once the text-only training code is in, a go/no-go test of the vision adapter at 512 and 1024 pixels, then perception training.
+6. Serving, the app, and retrieval.
+
 See the milestone list in `docs/architecture.md`.
 
 ## Quick start
